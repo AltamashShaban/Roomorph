@@ -52,3 +52,4 @@ export function buildPrompt(styleId: string, userPrompt?: string | null) {
 
   return parts.join('\n');
 }
+

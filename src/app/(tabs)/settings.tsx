@@ -60,7 +60,6 @@ export default function Settings() {
             <Row icon="user" label="Sign in" detail="Apple · Google" onPress={soon('Sign in')} />
           )}
           <Row icon="zap" label="Credits" detail={`${credits}`} onPress={() => router.push('/paywall')} />
-          <Row icon="rotate-ccw" label="Restore purchases" onPress={soon('Restore purchases')} />
         </Group>
 
         <Group title="About">
