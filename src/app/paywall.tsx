@@ -1,11 +1,13 @@
 /**
- * Paywall (mock). In the full build, packs come from RevenueCat and credits
- * are granted server-side by a webhook — never by the app.
+ * Credit packs. With the backend on, packs are bought through Google Play via
+ * RevenueCat and the server adds the credits (see src/lib/purchases.ts); the app
+ * only waits for the new balance. Without the backend (prototype) packs are free.
  */
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { PurchasesPackage } from 'react-native-purchases';
 import { Pressable } from '@/components/pressable';
 
 import { showAlert } from '@/components/dialog';
@@ -14,18 +16,65 @@ import { Image } from 'expo-image';
 
 import { Button, Ornament, Screen, Txt } from '@/components/ui';
 import { CREDIT_PACKS, QUALITY } from '@/config/options';
+import { fetchCredits } from '@/lib/backend';
+import { buyPackage, loadPackages, purchasesAvailable } from '@/lib/purchases';
 import { useAppStore } from '@/store/app-store';
 import { colors, radii, spacing } from '@/theme';
 
 export default function Paywall() {
-  const { credits, backend, addCredits } = useAppStore();
+  const { credits, backend, addCredits, refresh } = useAppStore();
   const [selected, setSelected] = useState(CREDIT_PACKS.find((p) => p.highlight)?.id ?? CREDIT_PACKS[0].id);
   const pack = CREDIT_PACKS.find((p) => p.id === selected)!;
+  const [storePacks, setStorePacks] = useState<Record<string, PurchasesPackage> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const live = backend && purchasesAvailable();
 
-  const buy = () => {
+  useEffect(() => {
+    if (!live) return;
+    loadPackages()
+      .then(setStorePacks)
+      .catch(() => setStorePacks({}));
+  }, [live]);
+
+  /** Price shown on a pack: Google Play's local price when we have it. */
+  const priceOf = (id: string, fallback: string) => storePacks?.[id]?.product.priceString ?? fallback;
+
+  /** After paying, the server adds credits when RevenueCat tells it; wait up to ~30 seconds for that. */
+  const waitForCredits = async (before: number) => {
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const now = await fetchCredits();
+      if (now !== null && now > before) return true;
+    }
+    return false;
+  };
+
+  const buy = async () => {
     if (backend) {
-      // Real purchases (App Store / Google Play via RevenueCat) arrive in Phase 2.
-      showAlert('Coming soon', 'Buying credits will open in the next update. For testing, credits can be added from the Supabase dashboard.');
+      const storePack = storePacks?.[pack.id];
+      if (!live || !storePack) {
+        showAlert('Not available right now', 'Credit packs couldn\u2019t be loaded from Google Play. Check your connection and try again.');
+        return;
+      }
+      setBusy(true);
+      try {
+        const before = credits;
+        const result = await buyPackage(storePack);
+        if (result === 'cancelled') return;
+        const arrived = await waitForCredits(before);
+        await refresh();
+        showAlert(
+          arrived ? 'Credits added' : 'Payment received',
+          arrived
+            ? `${pack.credits} credits are now in your account.`
+            : 'Your credits are on their way and will appear in a minute or two. If they don\u2019t, contact us from Settings.',
+          [{ text: 'OK', onPress: () => router.back() }],
+        );
+      } catch {
+        showAlert('Purchase didn\u2019t go through', 'You haven\u2019t been charged. Please try again.');
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     addCredits(pack.credits);
@@ -73,7 +122,7 @@ export default function Paywall() {
                   credits
                 </Txt>
                 <Txt variant="body" style={{ marginTop: spacing.sm, color: active ? colors.onInk : colors.text }}>
-                  {p.price}
+                  {priceOf(p.id, p.price)}
                 </Txt>
               </Pressable>
             );
@@ -82,18 +131,21 @@ export default function Paywall() {
       </View>
 
       <View style={styles.footer}>
-        <Button title={`Get ${pack.credits} credits · ${pack.price}`} onPress={buy} />
+        {busy ? (
+          <View style={styles.busy}>
+            <ActivityIndicator color={colors.text} />
+            <Txt variant="small">Adding your credits…</Txt>
+          </View>
+        ) : (
+          <Button
+            title={`Get ${pack.credits} credits · ${priceOf(pack.id, pack.price)}`}
+            onPress={buy}
+            disabled={live && storePacks === null}
+          />
+        )}
         <View style={styles.legal}>
-          <Pressable onPress={() => showAlert('Restore purchases', 'Coming in the full build.')}>
-            <Txt variant="small" style={{ fontSize: 12 }}>
-              Restore purchases
-            </Txt>
-          </Pressable>
           <Txt variant="small" style={{ fontSize: 12 }}>
-            ·
-          </Txt>
-          <Txt variant="small" style={{ fontSize: 12 }}>
-            Terms · Privacy
+            One-time purchase. No subscription. Credits never expire.
           </Txt>
         </View>
       </View>
@@ -119,4 +171,5 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -10, backgroundColor: colors.accent, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
   footer: { paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
   legal: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, marginTop: spacing.md },
+  busy: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
 });
