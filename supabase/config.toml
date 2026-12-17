@@ -8,6 +8,6 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
 
-[functions.revenuecat-webhook]
-# RevenueCat calls this with its own Authorization header, not a Supabase session.
+[functions.sync-purchases]
+# Called by the app (user session) and by RevenueCat's webhook; it checks callers itself.
 verify_jwt = false

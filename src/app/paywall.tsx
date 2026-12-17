@@ -16,7 +16,7 @@ import { Image } from 'expo-image';
 
 import { Button, Ornament, Screen, Txt } from '@/components/ui';
 import { CREDIT_PACKS, QUALITY } from '@/config/options';
-import { fetchCredits } from '@/lib/backend';
+import { fetchCredits, syncPurchases } from '@/lib/backend';
 import { buyPackage, loadPackages, purchasesAvailable } from '@/lib/purchases';
 import { useAppStore } from '@/store/app-store';
 import { colors, radii, spacing } from '@/theme';
@@ -39,12 +39,16 @@ export default function Paywall() {
   /** Price shown on a pack: Google Play's local price when we have it. */
   const priceOf = (id: string, fallback: string) => storePacks?.[id]?.product.priceString ?? fallback;
 
-  /** After paying, the server adds credits when RevenueCat tells it; wait up to ~30 seconds for that. */
+  /**
+   * After paying, ask the server to add the pack (it checks the purchase with RevenueCat).
+   * RevenueCat can take a few seconds to record it, so retry for up to ~30 seconds.
+   * RevenueCat's webhook does the same on the server if the app closes first.
+   */
   const waitForCredits = async (before: number) => {
-    for (let i = 0; i < 15; i++) {
-      await new Promise((r) => setTimeout(r, 2000));
-      const now = await fetchCredits();
+    for (let i = 0; i < 10; i++) {
+      const now = (await syncPurchases()) ?? (await fetchCredits());
       if (now !== null && now > before) return true;
+      await new Promise((r) => setTimeout(r, 3000));
     }
     return false;
   };

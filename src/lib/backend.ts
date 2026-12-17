@@ -142,3 +142,13 @@ export async function deleteRemoteRedesign(remoteId: string, userId: string) {
     .remove([`${userId}/${remoteId}-before.jpg`, `${userId}/${remoteId}-after.jpg`]);
   await client().from('generations').delete().eq('id', remoteId);
 }
+
+/**
+ * Ask the server to add credits for any Google Play packs this account has bought.
+ * The server checks the purchases with RevenueCat itself. Returns the new balance.
+ */
+export async function syncPurchases(): Promise<number | null> {
+  const { data, error } = await client().functions.invoke('sync-purchases', { method: 'POST' });
+  if (error) return null;
+  return typeof data?.credits === 'number' ? data.credits : null;
+}
