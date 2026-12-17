@@ -17,7 +17,6 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { PACK_CREDITS } from '../_shared/catalog.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false },
@@ -26,6 +25,16 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 // RevenueCat's public Google Play SDK key. It is public by design (it ships in
 // the app) and can only read purchase history, which is all this needs.
 const RC_KEY = Deno.env.get('REVENUECAT_PUBLIC_KEY') ?? 'goog_QZecqHlfQqyepfOtvHtlZRjGLlo';
+
+/**
+ * Credits per store product. The ids must match the one-time (consumable)
+ * products in Google Play Console and RevenueCat (and CREDIT_PACKS in the app).
+ */
+const PACK_CREDITS: Record<string, number> = {
+  pack_10: 10,
+  pack_30: 30,
+  pack_75: 75,
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

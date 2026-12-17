@@ -53,13 +53,3 @@ export function buildPrompt(styleId: string, userPrompt?: string | null) {
   return parts.join('\n');
 }
 
-/**
- * Credits per store product. The ids must match the one-time (consumable)
- * products in Google Play Console and RevenueCat. The server grants credits
- * from this table only — never from anything the app sends.
- */
-export const PACK_CREDITS: Record<string, number> = {
-  pack_10: 10,
-  pack_30: 30,
-  pack_75: 75,
-};
