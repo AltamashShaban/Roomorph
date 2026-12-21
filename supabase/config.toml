@@ -7,3 +7,7 @@ verify_jwt = false
 
 [functions.delete-account]
 verify_jwt = false
+
+[functions.sync-purchases]
+# Called by the app (user session) and by RevenueCat's webhook; it checks callers itself.
+verify_jwt = false

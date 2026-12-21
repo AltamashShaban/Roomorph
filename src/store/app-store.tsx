@@ -13,6 +13,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { FREE_CREDITS, type Quality } from '@/config/options';
 import type { ShopItem } from '@/config/shop';
 import { deleteRemoteRedesign, fetchCredits, fetchRemoteHistory, type RemoteRedesign } from '@/lib/backend';
+import { forgetPurchaser, identifyPurchaser } from '@/lib/purchases';
 import { deleteImage } from '@/lib/image';
 import { isBackendEnabled } from '@/lib/supabase';
 import { useAuth } from '@/store/auth';
@@ -143,7 +144,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     if (!backend || !hydrated) return;
     if (userId) {
       refresh();
+      identifyPurchaser(userId).catch(() => {});
     } else if (lastUser.current) {
+      forgetPurchaser().catch(() => {});
       setServerCredits(null);
       setData((d) => {
         d.history.forEach((r) => {
