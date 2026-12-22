@@ -15,7 +15,7 @@ export const QUALITY = {
 };
 export type Quality = keyof typeof QUALITY;
 
-export const FREE_CREDITS = 2;
+export const FREE_CREDITS = 3;
 
 // Launch pricing: close to break-even on gpt-image-2 (Standard ≈ $0.06–0.07 per render
 // incl. the input photo) after the 15% store fee. Raise once we have users.
